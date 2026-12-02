@@ -8,6 +8,7 @@ on:
       - release/**
     paths:
       - Dockerfile
+      - .dockerignore
       - bin/**
       - config/**
       - .github/workflows/ci-docker.yml
@@ -20,7 +21,8 @@ jobs:
           - cardano-node
           - cardano-tracer
           - cardano-submit-api
-    uses: blinklabs-io/shared-actions/.github/workflows/reuseable-ci-docker-multiarch.yml@d90d0eef9c2d00ecac430e1b184ac2993ac768fb
+    uses: blinklabs-io/shared-actions/.github/workflows/reuseable-ci-docker-multiarch.yml@4ada2c7957ca5e1c73ded876b955000f057b8c57
     with:
       build-target: ${{ matrix.image }}
+      check-dockerfile: true
       image-name: blinklabs-io/${{ matrix.image }}
