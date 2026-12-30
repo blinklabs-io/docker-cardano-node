@@ -268,6 +268,28 @@ This behavior can be changed via the following environment variables:
   - Full path to the Cardano node topology (default:
     `${CARDANO_CONFIG_BASE}/mainnet/topology.json`)
 
+#### Running a devnet
+
+Set `CARDANO_NETWORK=devnet` to run a local block producing network. The
+database is deleted on every start.
+
+- `CARDANO_NETWORK_START_TIME`
+  - Network start time, as Unix epoch seconds or any date accepted by GNU
+    `date -d`, such as `2027-01-01T00:00:00Z` (default: the current time)
+  - Give every node the same value to coordinate multiple nodes
+  - With the default genesis, a time more than about 5 minutes in the past
+    leaves the node running but unable to produce blocks. This includes
+    restarting a node that keeps the same value
+
+```bash
+docker run --detach \
+  --name cardano-devnet \
+  -e CARDANO_NETWORK=devnet \
+  -e CARDANO_NETWORK_START_TIME=$(($(date +%s) + 30)) \
+  -p 3001:3001 \
+  ghcr.io/blinklabs-io/cardano-node run
+```
+
 #### Running a block producer
 
 To run a block producing node, you should, at minimum, configure your topology

@@ -63,11 +63,22 @@ case ${CARDANO_NETWORK} in
 		# clean up old data
 		rm -rf ${CARDANO_DATABASE_PATH}/*
 		# empty topology
-		echo '{"Producers": []}' > ${CARDANO_TOPOLOGY}
+		echo '{"localRoots": [], "publicRoots": [], "useLedgerAfterSlot": -1}' > ${CARDANO_TOPOLOGY}
 		# network start times
-		sed -i "s/\"startTime\": [0-9]*/\"startTime\": $(date +%s)/" \
+		# CARDANO_NETWORK_START_TIME allows coordinating multiple nodes
+		__start_input=${CARDANO_NETWORK_START_TIME:-now}
+		if [[ ${__start_input} =~ ^[0-9]+$ ]]; then
+			__start_input=@${__start_input}
+		fi
+		# Genesis files need a non-negative integer
+		if ! __start_time=$(date -u -d "${__start_input}" +%s) || [[ ${__start_time} == -* ]]; then
+			echo "[Error] Invalid CARDANO_NETWORK_START_TIME: ${CARDANO_NETWORK_START_TIME}"
+			exit 1
+		fi
+		echo CARDANO_NETWORK_START_TIME=${__start_time}
+		sed -i "s/\"startTime\": [0-9]*/\"startTime\": ${__start_time}/" \
 			${CARDANO_CONFIG_BASE}/${CARDANO_NETWORK}/byron-genesis.json
-		sed -i "s/\"systemStart\": \".*\"/\"systemStart\": \"$(date -u +%FT%TZ)\"/" \
+		sed -i "s/\"systemStart\": \".*\"/\"systemStart\": \"$(date -u -d @${__start_time} +%FT%TZ)\"/" \
 			${CARDANO_CONFIG_BASE}/${CARDANO_NETWORK}/shelley-genesis.json
 		# update permissions on keys
 		find ${CARDANO_CONFIG_BASE}/${CARDANO_NETWORK}/keys/ -type f -name \*.skey | xargs chmod 0400
