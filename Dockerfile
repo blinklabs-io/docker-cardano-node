@@ -16,6 +16,12 @@ RUN echo "Building tags/${NODE_VERSION}..." \
     && cp -p "$(./scripts/bin-path.sh cardano-node)" /root/.local/bin/ \
     && cp -p "$(./scripts/bin-path.sh cardano-tracer)" /root/.local/bin/ \
     && cp -p "$(./scripts/bin-path.sh cardano-submit-api)" /root/.local/bin/ \
+    && cabal build ouroboros-consensus \
+    && for exe in db-analyser db-synthesizer db-truncater; do \
+      bin="$(find / -type f -name "${exe}" -path '*/bin/*' | head -n 1)" \
+      && cp -p "${bin}" /root/.local/bin/ \
+      || exit 1; \
+    done \
     && rm -rf /root/.cabal/packages \
     && rm -rf /usr/local/lib/ghc-${GHC_VERSION}/ /usr/local/share/doc/ghc-${GHC_VERSION}/ \
     && rm -rf /code/cardano-node/dist-newstyle/ \
@@ -76,6 +82,7 @@ FROM cardano-base AS cardano-submit-api
 ENTRYPOINT ["cardano-submit-api"]
 
 FROM cardano-base AS cardano-node
+COPY --from=cardano-node-build /root/.local/bin/db-* /usr/local/bin/
 COPY bin/ /usr/local/bin/
 EXPOSE 3001 12788 12798
 ENTRYPOINT ["/usr/local/bin/entrypoint"]

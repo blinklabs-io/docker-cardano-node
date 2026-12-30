@@ -12,6 +12,18 @@ image. This image uses FHS paths and installs into `/usr/local` while taking
 advantage of multi-stage image builds to reduce final image size over the
 official Nix-based distribution.
 
+## Database Utilities
+
+The `cardano-node` image includes the `db-analyser`, `db-synthesizer`, and
+`db-truncater` tools for working with a node database. Override the entrypoint
+to run one. Stop any node using the database first.
+
+```bash
+docker run --rm \
+  --entrypoint db-analyser \
+  ghcr.io/blinklabs-io/cardano-node --help
+```
+
 ## Additional Images
 
 The Dockerfile also exposes build targets for `cardano-tracer` and
