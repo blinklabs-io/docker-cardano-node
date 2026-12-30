@@ -268,6 +268,47 @@ This behavior can be changed via the following environment variables:
   - Full path to the Cardano node topology (default:
     `${CARDANO_CONFIG_BASE}/mainnet/topology.json`)
 
+#### Running a devnet
+
+Set `CARDANO_NETWORK=devnet` to run a local block producing network. The
+database is deleted on every start. Devnet requires genesis files which the
+node version in the image can load; the bundled `alonzo`, `conway`, and
+`dijkstra` devnet genesis files do not load in cardano-node 12.0.1.
+
+- `CARDANO_NETWORK_START_TIME`
+  - Network start time, as Unix epoch seconds or any date accepted by GNU
+    `date -d`, such as `2027-01-01T00:00:00Z` (default: the current time)
+  - Give every node the same value to coordinate multiple nodes
+  - With the default genesis, a time more than about 5 minutes in the past
+    leaves the node running but unable to produce blocks. This includes
+    restarting a node that keeps the same value
+- `CARDANO_TOPOLOGY`
+  - To connect nodes, mount a topology file listing their peers and set this to
+    its path. When no file exists at the path, devnet writes one with no peers
+
+To provide compatible genesis files, copy the devnet configuration, including
+its keys, out of the image:
+
+```bash
+docker create --name devnet-config ghcr.io/blinklabs-io/cardano-node
+docker cp devnet-config:/opt/cardano/config/devnet ./devnet
+docker rm devnet-config
+```
+
+Replace `alonzo-genesis.json`, `conway-genesis.json`, and
+`dijkstra-genesis.json` in `./devnet` with versions which your node version can
+load. Then mount the directory, which must be writable:
+
+```bash
+docker run --detach \
+  --name cardano-devnet \
+  -v "$PWD/devnet:/opt/cardano/config/devnet" \
+  -e CARDANO_NETWORK=devnet \
+  -e CARDANO_NETWORK_START_TIME=$(($(date +%s) + 30)) \
+  -p 3001:3001 \
+  ghcr.io/blinklabs-io/cardano-node run
+```
+
 #### Running a block producer
 
 To run a block producing node, you should, at minimum, configure your topology
