@@ -286,9 +286,23 @@ node version in the image can load; the bundled `alonzo`, `conway`, and
   - To connect nodes, mount a topology file listing their peers and set this to
     its path. When no file exists at the path, devnet writes one with no peers
 
+To provide compatible genesis files, copy the devnet configuration, including
+its keys, out of the image:
+
+```bash
+docker create --name devnet-config ghcr.io/blinklabs-io/cardano-node
+docker cp devnet-config:/opt/cardano/config/devnet ./devnet
+docker rm devnet-config
+```
+
+Replace `alonzo-genesis.json`, `conway-genesis.json`, and
+`dijkstra-genesis.json` in `./devnet` with versions which your node version can
+load. Then mount the directory, which must be writable:
+
 ```bash
 docker run --detach \
   --name cardano-devnet \
+  -v "$PWD/devnet:/opt/cardano/config/devnet" \
   -e CARDANO_NETWORK=devnet \
   -e CARDANO_NETWORK_START_TIME=$(($(date +%s) + 30)) \
   -p 3001:3001 \
