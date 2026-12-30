@@ -62,8 +62,10 @@ case ${CARDANO_NETWORK} in
 		__path=testing-${CARDANO_NETWORK}
 		# clean up old data
 		rm -rf ${CARDANO_DATABASE_PATH}/*
-		# empty topology
-		echo '{"localRoots": [], "publicRoots": [], "useLedgerAfterSlot": -1}' > ${CARDANO_TOPOLOGY}
+		# empty topology, unless one was supplied
+		if [[ ! -e ${CARDANO_TOPOLOGY} ]]; then
+			echo '{"localRoots": [], "publicRoots": [], "useLedgerAfterSlot": -1}' > ${CARDANO_TOPOLOGY}
+		fi
 		# network start times
 		# CARDANO_NETWORK_START_TIME allows coordinating multiple nodes
 		__start_input=${CARDANO_NETWORK_START_TIME:-now}

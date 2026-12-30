@@ -271,7 +271,9 @@ This behavior can be changed via the following environment variables:
 #### Running a devnet
 
 Set `CARDANO_NETWORK=devnet` to run a local block producing network. The
-database is deleted on every start.
+database is deleted on every start. Devnet requires genesis files which the
+node version in the image can load; the bundled `alonzo`, `conway`, and
+`dijkstra` devnet genesis files do not load in cardano-node 12.0.1.
 
 - `CARDANO_NETWORK_START_TIME`
   - Network start time, as Unix epoch seconds or any date accepted by GNU
@@ -280,6 +282,9 @@ database is deleted on every start.
   - With the default genesis, a time more than about 5 minutes in the past
     leaves the node running but unable to produce blocks. This includes
     restarting a node that keeps the same value
+- `CARDANO_TOPOLOGY`
+  - To connect nodes, mount a topology file listing their peers and set this to
+    its path. When no file exists at the path, devnet writes one with no peers
 
 ```bash
 docker run --detach \
