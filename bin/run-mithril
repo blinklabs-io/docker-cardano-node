@@ -23,6 +23,10 @@ mithril_env() {
 	CARDANO_NETWORK=${CARDANO_NETWORK:-mainnet}
 	CARDANO_CONFIG_BASE=${CARDANO_CONFIG_BASE:-/opt/cardano/config}
 	CARDANO_DATABASE_PATH=${CARDANO_DATABASE_PATH:-/data/db}
+	# the restore changes directory, so the path must not be relative
+	if [[ ${CARDANO_DATABASE_PATH} != /* ]]; then
+		CARDANO_DATABASE_PATH=${PWD}/${CARDANO_DATABASE_PATH}
+	fi
 
 	local path=
 	case ${CARDANO_NETWORK} in
@@ -73,7 +77,7 @@ mithril_restore() {
 	cd $(dirname ${CARDANO_DATABASE_PATH}) || exit 1
 	echo "Starting: /usr/local/bin/mithril-client cardano-db download ${SNAPSHOT_DIGEST} ${ANCILLARY_VERIFICATION_KEY:+--include-ancillary}"
 	echo "(This could take a while...)"
-	if [[ $(cd ${CARDANO_DATABASE_PATH} 2>/dev/null; pwd -P) != $(pwd -P)/db ]]; then
+	if [[ ! ${CARDANO_DATABASE_PATH} -ef db ]]; then
 		rm -rf db/*
 	fi
 	# Handle SIGTERM during initial sync
@@ -85,7 +89,7 @@ mithril_restore() {
 	# Reset signal handler and wait again (to avoid race condition)
 	trap - TERM
 	wait $_mithril_pid || exit $?
-	if [[ $(cd ${CARDANO_DATABASE_PATH} 2>/dev/null; pwd -P) != $(pwd -P)/db ]]; then
+	if [[ ! ${CARDANO_DATABASE_PATH} -ef db ]]; then
 		mkdir -p ${CARDANO_DATABASE_PATH}
 		mv -f db/* ${CARDANO_DATABASE_PATH}/ || exit 1
 	fi
