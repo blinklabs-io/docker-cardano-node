@@ -11,15 +11,10 @@ RUN echo "Building tags/${NODE_VERSION}..." \
     && git checkout tags/${NODE_VERSION} \
     && echo "with-compiler: ghc-${GHC_VERSION}" >> cabal.project.local \
     && cabal update \
-    && cabal build all \
+    && cabal build cardano-node cardano-tracer cardano-submit-api ouroboros-consensus \
     && mkdir -p /root/.local/bin/ \
-    && cp -p "$(./scripts/bin-path.sh cardano-node)" /root/.local/bin/ \
-    && cp -p "$(./scripts/bin-path.sh cardano-tracer)" /root/.local/bin/ \
-    && cp -p "$(./scripts/bin-path.sh cardano-submit-api)" /root/.local/bin/ \
-    && cabal build ouroboros-consensus \
-    && for exe in db-analyser db-synthesizer db-truncater; do \
-      bin="$(find / -type f -name "${exe}" -path '*/bin/*' | head -n 1)" \
-      && cp -p "${bin}" /root/.local/bin/ \
+    && for exe in cardano-node cardano-tracer cardano-submit-api db-analyser db-synthesizer db-truncater; do \
+      cp -p "$(./scripts/bin-path.sh "${exe}")" /root/.local/bin/ \
       || exit 1; \
     done \
     && rm -rf /root/.cabal/packages \
