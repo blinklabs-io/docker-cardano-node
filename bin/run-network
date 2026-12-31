@@ -15,37 +15,9 @@ case ${NETWORK} in
 esac
 
 # Mithril
-if ! test -e /data/db/protocolMagicId; then
-	RESTORE_NETWORK=${RESTORE_NETWORK:-true}
-	if [[ ${RESTORE_NETWORK} != true ]]; then
-		__skip=true
-	fi
-	case ${NETWORK} in
-		mainnet|preprod) __path=release-${NETWORK} ;;
-		preview) __path=pre-release-${NETWORK} ;;
-		sanchonet) __path=testing-${NETWORK} ;;
-		*) echo "Mithril not supported on ${NETWORK}... skipping"; __skip=true ;;
-	esac
-	if [[ ${__skip} != true ]]; then
-		export GENESIS_VERIFICATION_KEY=$(</opt/cardano/config/${NETWORK}/genesis.vkey)
-		export ANCILLARY_VERIFICATION_KEY=$(</opt/cardano/config/${NETWORK}/ancillary.vkey)
-		export AGGREGATOR_ENDPOINT=https://aggregator.${__path}.api.mithril.network/aggregator
-		export SNAPSHOT_DIGEST=$(mithril-client cardano-db snapshot list --json | jq -r '.[0].hash')
-		mkdir -p /data
-		cd /data
-		echo "Starting: /usr/local/bin/mithril-client cardano-db download ${SNAPSHOT_DIGEST} ${ANCILLARY_VERIFICATION_KEY:+--include-ancillary}"
-		echo "(This could take a while...)"
-		# Handle SIGTERM during initial sync
-		trap 'kill -TERM $(pidof mithril-client)' TERM
-		# Run mithril-client in the background so we can capture the PID and wait
-		mithril-client cardano-db download "${SNAPSHOT_DIGEST}" ${ANCILLARY_VERIFICATION_KEY:+--include-ancillary} &
-		_mithril_pid=$!
-		wait $_mithril_pid || exit $?
-		# Reset signal handler and wait again (to avoid race condition)
-		trap - TERM
-		wait $_mithril_pid || exit $?
-	fi
-fi
+. /usr/local/bin/run-mithril
+mithril_env
+mithril_restore
 
 # Enable TraceMempool and PeerSharing
 set +e

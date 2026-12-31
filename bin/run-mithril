@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+
+# Mithril support, shared by the entrypoint scripts
+#
+# Executed directly (the "mithril" entrypoint target), this restores a snapshot
+# or, when given arguments, passes them to mithril-client. Sourced, it only
+# defines mithril_env and mithril_restore.
+#
+# There are two mutually exclusive ways to configure it:
+#   NETWORK set: everything is derived from the network name
+#   NETWORK unset: CARDANO_NETWORK and the more explicit variables are used
+
+mithril_env() {
+	if [[ -n ${NETWORK} ]]; then
+		CARDANO_NETWORK=${NETWORK}
+		CARDANO_CONFIG_BASE=/opt/cardano/config
+		CARDANO_DATABASE_PATH=/data/db
+		RESTORE_SNAPSHOT=${RESTORE_NETWORK:-true}
+		SNAPSHOT_DIGEST=latest
+		unset AGGREGATOR_ENDPOINT GENESIS_VERIFICATION_KEY ANCILLARY_VERIFICATION_KEY
+		unset GENESIS_VERIFICATION_KEY_PATH ANCILLARY_VERIFICATION_KEY_PATH
+	fi
+	CARDANO_NETWORK=${CARDANO_NETWORK:-mainnet}
+	CARDANO_CONFIG_BASE=${CARDANO_CONFIG_BASE:-/opt/cardano/config}
+	CARDANO_DATABASE_PATH=${CARDANO_DATABASE_PATH:-/data/db}
+	# the restore changes directory, so the path must not be relative
+	if [[ ${CARDANO_DATABASE_PATH} != /* ]]; then
+		CARDANO_DATABASE_PATH=${PWD}/${CARDANO_DATABASE_PATH}
+	fi
+
+	local path=
+	case ${CARDANO_NETWORK} in
+		mainnet|preprod) path=release-${CARDANO_NETWORK} ;;
+		preview) path=pre-release-${CARDANO_NETWORK} ;;
+		sanchonet) path=testing-${CARDANO_NETWORK} ;;
+		dijkstra)
+			if [[ -n ${NETWORK} ]]; then
+				RESTORE_SNAPSHOT=false
+			fi
+			RESTORE_SNAPSHOT=${RESTORE_SNAPSHOT:-false}
+			;;
+		devnet) RESTORE_SNAPSHOT=false ;;
+	esac
+	if [[ -n ${path} ]]; then
+		AGGREGATOR_ENDPOINT=${AGGREGATOR_ENDPOINT:-https://aggregator.${path}.api.mithril.network/aggregator}
+	fi
+	GENESIS_VERIFICATION_KEY_PATH=${GENESIS_VERIFICATION_KEY_PATH:-${CARDANO_CONFIG_BASE}/${CARDANO_NETWORK}/genesis.vkey}
+	ANCILLARY_VERIFICATION_KEY_PATH=${ANCILLARY_VERIFICATION_KEY_PATH:-${CARDANO_CONFIG_BASE}/${CARDANO_NETWORK}/ancillary.vkey}
+	if [[ -z ${GENESIS_VERIFICATION_KEY} && -f ${GENESIS_VERIFICATION_KEY_PATH} ]]; then
+		GENESIS_VERIFICATION_KEY=$(<${GENESIS_VERIFICATION_KEY_PATH})
+	fi
+	if [[ -z ${ANCILLARY_VERIFICATION_KEY} && -f ${ANCILLARY_VERIFICATION_KEY_PATH} ]]; then
+		ANCILLARY_VERIFICATION_KEY=$(<${ANCILLARY_VERIFICATION_KEY_PATH})
+	fi
+	SNAPSHOT_DIGEST=${SNAPSHOT_DIGEST:-latest}
+	RESTORE_SNAPSHOT=${RESTORE_SNAPSHOT:-true}
+	export AGGREGATOR_ENDPOINT GENESIS_VERIFICATION_KEY ANCILLARY_VERIFICATION_KEY SNAPSHOT_DIGEST
+}
+
+# Download a snapshot into an empty CARDANO_DATABASE_PATH. Exits on failure.
+mithril_restore() {
+	if test -e ${CARDANO_DATABASE_PATH}/protocolMagicId; then
+		if [[ ${RESTORE_SNAPSHOT} == true ]]; then
+			echo "Detected populated ${CARDANO_DATABASE_PATH}... skipping restore"
+		fi
+		return 0
+	fi
+	echo "Detected empty ${CARDANO_DATABASE_PATH}"
+	if [[ ${RESTORE_SNAPSHOT} != true ]]; then
+		if [[ ${NETWORK} == dijkstra ]]; then
+			echo "Mithril not supported on ${NETWORK}... skipping"
+		fi
+		mkdir -p ${CARDANO_DATABASE_PATH}
+		return 0
+	fi
+	mkdir -p $(dirname ${CARDANO_DATABASE_PATH})
+	cd $(dirname ${CARDANO_DATABASE_PATH}) || exit 1
+	echo "Starting: /usr/local/bin/mithril-client cardano-db download ${SNAPSHOT_DIGEST} ${ANCILLARY_VERIFICATION_KEY:+--include-ancillary}"
+	echo "(This could take a while...)"
+	if [[ ! ${CARDANO_DATABASE_PATH} -ef db ]]; then
+		rm -rf db/*
+	fi
+	# Handle SIGTERM during initial sync
+	trap 'kill -TERM $(pidof mithril-client)' TERM
+	# Run mithril-client in the background so we can capture the PID and wait
+	mithril-client cardano-db download "${SNAPSHOT_DIGEST}" ${ANCILLARY_VERIFICATION_KEY:+--include-ancillary} &
+	_mithril_pid=$!
+	wait $_mithril_pid || exit $?
+	# Reset signal handler and wait again (to avoid race condition)
+	trap - TERM
+	wait $_mithril_pid || exit $?
+	if [[ ! ${CARDANO_DATABASE_PATH} -ef db ]]; then
+		mkdir -p ${CARDANO_DATABASE_PATH}
+		mv -f db/* ${CARDANO_DATABASE_PATH}/ || exit 1
+	fi
+}
+
+# Stop here when sourced
+[[ ${BASH_SOURCE[0]} == "${0}" ]] || return 0
+
+[[ -n ${DEBUG} ]] && set -x
+
+set -eo pipefail
+
+if [[ ${1} == mithril ]]; then
+	shift
+fi
+mithril_env
+if [[ $# -gt 0 ]]; then
+	exec mithril-client "$@"
+fi
+mithril_restore

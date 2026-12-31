@@ -359,6 +359,29 @@ for preprod and mainnet networks. This can be disabled by setting
 - `SNAPSHOT_DIGEST`
   - Digest identifier to fetch (default: `latest`)
 
+#### Using Mithril on its own
+
+The `mithril` argument uses the image's Mithril client without starting a node.
+It is configured by the same variables as above, or by `NETWORK` alone, which
+takes precedence over them.
+
+To restore a snapshot into an empty database directory:
+
+```bash
+docker run --rm \
+  -v node-data:/data/db \
+  -e NETWORK=preprod \
+  ghcr.io/blinklabs-io/cardano-node mithril
+```
+
+Any further arguments are passed to `mithril-client`:
+
+```bash
+docker run --rm \
+  -e NETWORK=preprod \
+  ghcr.io/blinklabs-io/cardano-node mithril cardano-db snapshot list
+```
+
 #### Running the Cardano CLI
 
 To run a Cardano CLI command, we use the `node-ipc` volume from our node.

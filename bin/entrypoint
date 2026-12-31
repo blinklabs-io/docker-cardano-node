@@ -7,6 +7,8 @@ set -e
 if [[ -n ${NETWORK} ]]; then
 	if [[ ${1} == cli ]]; then
 		exec /usr/local/bin/run-client ${@}
+	elif [[ ${1} == mithril ]]; then
+		exec /usr/local/bin/run-mithril "$@"
 	else
 		exec /usr/local/bin/run-network ${@}
 	fi
@@ -15,5 +17,6 @@ fi
 case ${1} in
 	run) exec /usr/local/bin/run-node ${@} ;;
 	cli) exec /usr/local/bin/run-client ${@} ;;
-	*) echo "Nothing to do! Perhaps try [run|cli], or set NETWORK environment variable."; exit 1 ;;
+	mithril) exec /usr/local/bin/run-mithril "$@" ;;
+	*) echo "Nothing to do! Perhaps try [run|cli|mithril], or set NETWORK environment variable."; exit 1 ;;
 esac
