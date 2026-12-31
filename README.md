@@ -34,8 +34,10 @@ docker build --target cardano-tracer -t ghcr.io/blinklabs-io/cardano-tracer .
 docker build --target cardano-submit-api -t ghcr.io/blinklabs-io/cardano-submit-api .
 ```
 
-These targets keep the Cardano executables and supporting libraries while
-omitting the node entrypoint scripts.
+Each of these images contains only its own executable (`cardano-tracer` or
+`cardano-submit-api`) on top of the shared runtime libraries. They do not
+include the node entrypoint scripts, `cardano-cli`, the network configuration,
+the Mithril, `nview` or `txtop` tools, or the other Cardano executables.
 
 ## Running a Cardano Node
 
